@@ -1,0 +1,10 @@
+.git
+.venv
+.claude
+out
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.hypothesis
+*.md
+!README.md

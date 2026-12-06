@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools==75.6.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "meridian-bondengine"
+version = "1.0.0"
+description = "Deterministic, high-throughput fixed-income pricing engine"
+readme = "README.md"
+requires-python = ">=3.10,<3.13"
+dependencies = [
+    "numpy==1.26.4",
+    "fastapi==0.115.6",
+    "uvicorn==0.34.0",
+    "pydantic==2.10.4",
+]
+
+[project.optional-dependencies]
+test = ["pytest==8.3.4", "hypothesis==6.122.3", "httpx==0.28.1"]
+
+[project.scripts]
+bondengine = "bondengine.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+bondengine = ["web/*", "web/**/*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "."]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+filterwarnings = [
+    "error::DeprecationWarning:bondengine.*",
+    "ignore::DeprecationWarning:starlette.*",
+]

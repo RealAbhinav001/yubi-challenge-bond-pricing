@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Meridian · Fixed-Income Pricing Engine</title>
+  <meta name="description" content="Deterministic, high-throughput bond pricing: conventions, cash flows, risk, curves and demand elasticity." />
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/app.css" />
+</head>
+<body>
+  <!-- ===================== ticker tape ===================== -->
+  <div class="ticker" aria-label="Book quotes">
+    <div class="ticker-label"><span class="dot live" id="api-dot"></span>Book</div>
+    <div class="ticker-track" id="ticker"></div>
+  </div>
+
+  <div class="shell">
+    <!-- ===================== masthead ===================== -->
+    <header class="masthead">
+      <div class="mast-left">
+        <span>Vol. I · <b id="api-version">—</b></span>
+        <span>Settlement <b id="settle-pill">—</b></span>
+      </div>
+      <div>
+        <h1 class="mast-title">The <em>Meridian</em> Yield</h1>
+        <div class="mast-sub"><span>Bond pricing engine</span><span>Conventions</span><span>Risk</span><span>Curves</span><span>Elasticity</span></div>
+      </div>
+      <div class="mast-right">
+        <span id="api-status">connecting…</span>
+        <span>Last call <b id="api-latency">—</b></span>
+      </div>
+    </header>
+
+    <div class="status-row">
+      <p class="lede">
+        Every price here is computed live from the term sheet by a <strong>deterministic engine</strong>
+        checked against Excel's reference values. Drag the yield scrubber, or press <kbd>←</kbd> <kbd>→</kbd>, to reprice.
+      </p>
+      <div class="chips">
+        <span class="chip c-cobalt">day counts <b>6</b></span>
+        <span class="chip c-saffron">BD rules <b>5</b></span>
+        <span class="chip c-jade">tests <b>108 ✓</b></span>
+        <span class="chip c-orchid">parity <b>1e-9</b></span>
+      </div>
+    </div>
+
+    <!-- ===================== front page ===================== -->
+    <section class="front" id="quote-board">
+      <div class="front-price">
+        <div class="qb-label">Clean price · per 100 face</div>
+        <div class="qb-id" id="qb-id">—</div>
+        <div class="qb-price"><span id="qb-price">—</span><small id="qb-ccy"></small></div>
+      </div>
+      <div class="qb-stats">
+        <div class="qb-stat"><div class="k">Yield to maturity</div><div class="v" id="qb-yield">—</div></div>
+        <div class="qb-stat"><div class="k">Dirty price</div><div class="v" id="qb-dirty">—</div></div>
+        <div class="qb-stat"><div class="k">Accrued</div><div class="v" id="qb-accrued">—</div></div>
+        <div class="qb-stat"><div class="k">Z-spread</div><div class="v" id="qb-z">—</div></div>
+        <div class="qb-stat"><div class="k">Curve fair value</div><div class="v" id="qb-fair">—</div></div>
+        <div class="qb-stat"><div class="k">Settlement amount</div><div class="v" id="qb-amount">—</div></div>
+      </div>
+    </section>
+
+    <main class="grid">
+      <!-- ===================== term sheet ===================== -->
+      <section class="card t-tomato span-4" style="animation-delay:.03s">
+        <div class="card-head">
+          <div>
+            <div class="kicker"><span class="no">01</span>Term sheet</div>
+            <h2 class="card-title">The instrument</h2>
+          </div>
+          <span class="tag solid" id="stub-tag">regular</span>
+        </div>
+
+        <form class="form" id="term-form" autocomplete="off" novalidate>
+          <div class="field full">
+            <label for="preset">Load from book</label>
+            <select class="input" id="preset"></select>
+          </div>
+          <div class="field"><label for="f-id">Identifier</label><input class="input" id="f-id" name="id" maxlength="64" /></div>
+          <div class="field"><label for="f-coupon">Coupon %</label><input class="input" id="f-coupon" name="coupon_pct" type="number" step="0.0001" min="0" max="99" /></div>
+          <div class="field"><label for="f-issue">Issue date</label><input class="input" id="f-issue" name="issue_date" type="date" /></div>
+          <div class="field"><label for="f-maturity">Maturity date</label><input class="input" id="f-maturity" name="maturity_date" type="date" /></div>
+          <div class="field">
+            <label for="f-freq">Frequency</label>
+            <select class="input" id="f-freq" name="frequency">
+              <option value="1">Annual</option><option value="2">Semi-annual</option>
+              <option value="4">Quarterly</option><option value="12">Monthly</option>
+            </select>
+          </div>
+          <div class="field"><label for="f-dc">Day count</label><select class="input" id="f-dc" name="day_count"></select></div>
+          <div class="field"><label for="f-bdc">Business day</label><select class="input" id="f-bdc" name="business_day_convention"></select></div>
+          <div class="field"><label for="f-settle">Settlement</label><input class="input" id="f-settle" name="settlement" type="date" /></div>
+          <div class="field"><label for="f-face">Face amount</label><input class="input" id="f-face" name="face" type="number" step="1" min="1" /></div>
+          <div class="field"><label for="f-redemption">Redemption</label><input class="input" id="f-redemption" name="redemption" type="number" step="0.01" min="0.01" /></div>
+
+          <div class="field full">
+            <label>Quote as</label>
+            <div class="segmented" id="quote-toggle" role="tablist">
+              <span class="thumb"></span>
+              <button type="button" class="on" data-q="yield" role="tab">Yield %</button>
+              <button type="button" data-q="price" role="tab">Clean price</button>
+            </div>
+          </div>
+          <div class="field full"><input class="input" id="f-quote" name="quote" type="number" step="0.0001" aria-label="Quote" /></div>
+          <div class="field full scrub">
+            <div class="scrub-head"><span>Yield scrubber · live</span><b id="scrub-val">—</b></div>
+            <input type="range" id="scrub" min="0" max="15" step="0.005" aria-label="Yield scrubber" />
+          </div>
+        </form>
+        <div class="error-banner" id="form-error"></div>
+      </section>
+
+      <!-- ===================== risk ===================== -->
+      <section class="card t-saffron span-8" style="animation-delay:.08s">
+        <div class="card-head">
+          <div>
+            <div class="kicker"><span class="no">02</span>Risk</div>
+            <h2 class="card-title">Sensitivities</h2>
+            <p class="card-sub">Analytic derivatives of the same discounting sum that produces the price, so they always agree with it.</p>
+          </div>
+        </div>
+        <div class="kpis" id="kpis"></div>
+        <div style="height:22px"></div>
+        <div class="card-head plain">
+          <div>
+            <h3 class="sub-title">Price / yield profile</h3>
+            <p class="card-sub">Exact repricing vs. duration-only and duration + convexity approximations, ±300 bp.</p>
+          </div>
+          <div class="legend">
+            <span><i style="background:var(--cobalt)"></i>Exact</span>
+            <span style="color:var(--tomato)"><i class="dash"></i>Duration</span>
+            <span style="color:var(--jade)"><i class="dash"></i>+ Convexity</span>
+          </div>
+        </div>
+        <div class="chart" id="chart-py"></div>
+      </section>
+
+      <!-- ===================== cash flows ===================== -->
+      <section class="card t-sky span-7" style="animation-delay:.12s">
+        <div class="card-head">
+          <div>
+            <div class="kicker"><span class="no">03</span>Schedule</div>
+            <h2 class="card-title">Cash-flow ladder</h2>
+            <p class="card-sub">Unadjusted accrual dates, business-day-adjusted payments. Bars are nominal amounts; the line is the discount factor at the quoted yield.</p>
+          </div>
+          <div class="legend">
+            <span><i style="background:var(--sky)"></i>Coupon</span>
+            <span><i style="background:var(--tomato)"></i>Principal</span>
+            <span><i style="background:var(--plum)"></i>DF</span>
+          </div>
+        </div>
+        <div class="chart" id="chart-cf"></div>
+        <div class="readouts">
+          <div class="readout"><div class="k">Remaining flows</div><div class="v" id="ro-flows">—</div></div>
+          <div class="readout"><div class="k">Next payment</div><div class="v" id="ro-next">—</div></div>
+          <div class="readout"><div class="k">Accrued days</div><div class="v" id="ro-days">—</div></div>
+        </div>
+      </section>
+
+      <!-- ===================== curve ===================== -->
+      <section class="card t-jade span-5" style="animation-delay:.16s">
+        <div class="card-head">
+          <div>
+            <div class="kicker"><span class="no">04</span>Market data</div>
+            <h2 class="card-title">Term structure</h2>
+            <p class="card-sub">Par curve bootstrapped to zeros; log-linear discount factors give piecewise-flat forwards.</p>
+          </div>
+        </div>
+        <div class="legend" style="margin-bottom:8px">
+          <span><i style="background:var(--saffron)"></i>Par</span>
+          <span><i style="background:var(--jade)"></i>Zero</span>
+          <span><i style="background:var(--orchid)"></i>Forward</span>
+          <span><i style="background:var(--tomato)"></i>This bond</span>
+        </div>
+        <div class="chart" id="chart-curve"></div>
+      </section>
+
+      <!-- ===================== elasticity ===================== -->
+      <section class="card t-orchid span-6" style="animation-delay:.2s">
+        <div class="card-head">
+          <div>
+            <div class="kicker"><span class="no">05</span>Price elasticity of demand</div>
+            <h2 class="card-title">Issuance demand</h2>
+            <p class="card-sub">Q = Q₀(P/P₀)<sup>−ε</sup>, with ε fitted by log-log OLS on book-build observations.</p>
+          </div>
+          <span class="tag solid" id="eps-tag">ε —</span>
+        </div>
+        <div class="chart short" id="chart-demand"></div>
+        <div class="scrub" style="margin-top:16px">
+          <div class="scrub-head"><span>Issue size (× reference)</span><b id="size-val">1.00×</b></div>
+          <input type="range" class="violet" id="size" min="0.34" max="3" step="0.01" value="1" aria-label="Issue size" />
+        </div>
+        <div class="scrub" style="margin-top:14px">
+          <div class="scrub-head"><span>Elasticity ε</span><b id="eps-val">—</b></div>
+          <input type="range" class="cool" id="eps" min="5" max="150" step="0.5" aria-label="Elasticity" />
+        </div>
+        <div class="readouts">
+          <div class="readout"><div class="k">Clearing price</div><div class="v" id="ro-cp">—</div></div>
+          <div class="readout"><div class="k">Clearing yield</div><div class="v" id="ro-cy">—</div></div>
+          <div class="readout"><div class="k">Concession</div><div class="v" id="ro-conc">—</div></div>
+        </div>
+      </section>
+
+      <!-- ===================== benchmark ===================== -->
+      <section class="card t-plum span-6" style="animation-delay:.24s">
+        <div class="card-head">
+          <div>
+            <div class="kicker"><span class="no">06</span>Performance</div>
+            <h2 class="card-title">Throughput</h2>
+            <p class="card-sub">Seeded synthetic book across every convention. The batch engine is NumPy over a ragged (CSR) cash-flow layout. Bars use a log scale.</p>
+          </div>
+          <select class="input" id="bench-n" style="width:auto" aria-label="Benchmark size">
+            <option value="5000">5k bonds</option>
+            <option value="20000" selected>20k bonds</option>
+            <option value="50000">50k bonds</option>
+          </select>
+        </div>
+        <div class="bench-grid">
+          <div>
+            <div class="bench-row"><div class="top"><span>Batch · price</span><b id="b-price">—</b></div><div class="bench-track"><div class="bench-fill" id="bf-price" style="--fill-c:var(--tomato)"></div></div></div>
+            <div class="bench-row"><div class="top"><span>Batch · full risk</span><b id="b-risk">—</b></div><div class="bench-track"><div class="bench-fill" id="bf-risk" style="--fill-c:var(--saffron)"></div></div></div>
+            <div class="bench-row"><div class="top"><span>Batch · yield solve</span><b id="b-solve">—</b></div><div class="bench-track"><div class="bench-fill" id="bf-solve" style="--fill-c:var(--sky)"></div></div></div>
+            <div class="bench-row"><div class="top"><span>Scalar · full analytics</span><b id="b-scalar">—</b></div><div class="bench-track"><div class="bench-fill" id="bf-scalar" style="--fill-c:var(--orchid)"></div></div></div>
+            <button class="btn primary" id="bench-run" type="button"><span class="spin"></span><span class="lbl">Run benchmark</span></button>
+          </div>
+          <div>
+            <div class="bench-big" id="b-speedup">—</div>
+            <div class="bench-caption">batch speed-up vs. scalar</div>
+            <div class="bench-stats">
+              <div class="readout"><div class="k">Scalar p50</div><div class="v" id="b-p50">—</div></div>
+              <div class="readout"><div class="k">Scalar p99</div><div class="v" id="b-p99">—</div></div>
+              <div class="readout"><div class="k">Parity |Δ|</div><div class="v" id="b-parity">—</div></div>
+              <div class="readout"><div class="k">Round-trip Δy</div><div class="v" id="b-rt">—</div></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== portfolio ===================== -->
+      <section class="card t-saffron span-12" style="animation-delay:.28s">
+        <div class="card-head">
+          <div>
+            <div class="kicker"><span class="no">07</span>The book</div>
+            <h2 class="card-title">Relative value</h2>
+            <p class="card-sub">Every supported day count, frequencies 1/2/4/12, a zero-coupon bill, a leap-day EOM schedule and a short front stub. Click a row to load it.</p>
+          </div>
+          <span class="tag c-jade" id="book-tag">—</span>
+        </div>
+        <div class="table-wrap">
+          <table class="book" id="book">
+            <thead>
+              <tr>
+                <th>Instrument</th><th>Day count</th><th>Freq</th><th>Maturity</th><th>Yield %</th>
+                <th>Clean</th><th>Accrued</th><th>Dirty</th><th>Mod. duration</th><th>Convexity</th><th>DV01</th><th>Z-spread</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ===================== invariants ===================== -->
+      <section class="card t-jade span-12" style="animation-delay:.32s">
+        <div class="card-head">
+          <div>
+            <div class="kicker"><span class="no">08</span>Guarantees</div>
+            <h2 class="card-title">Invariants checked by the test suite</h2>
+          </div>
+        </div>
+        <div class="invariants">
+          <div class="inv" style="--c:var(--cobalt)"><div class="n">1e-8</div><b>Excel reference parity</b><span>PRICE, YIELD, DURATION and MDURATION worked examples</span></div>
+          <div class="inv" style="--c:var(--tomato)"><div class="n">1e-9</div><b>Price ⇄ yield round-trip</b><span>Property-tested over random term sheets</span></div>
+          <div class="inv" style="--c:var(--saffron);--on:var(--ink)"><div class="n">≡</div><b>Scalar equals batch</b><span>Vectorized engine matches the reference path, bit-stable under reordering</span></div>
+          <div class="inv" style="--c:var(--orchid)"><div class="n">D = C + A</div><b>Dirty = clean + accrued</b><span>Accrual bounded, zero on coupon dates, deterministic</span></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <span>Meridian · rates in %, prices per 100 face · synthetic sample data</span>
+      <span><a href="/docs" target="_blank" rel="noopener">OpenAPI docs →</a></span>
+    </footer>
+  </div>
+
+  <div class="tooltip" id="tooltip"></div>
+  <script type="module" src="/static/js/app.js"></script>
+</body>
+</html>
