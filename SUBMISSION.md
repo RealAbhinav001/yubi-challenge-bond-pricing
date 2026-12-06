@@ -1,8 +1,8 @@
-**Submission Header:** Problem 1 – High-Precision Bond Pricing Engine
-**Candidate Name:** _[Full Name]_
-**Institution & Roll Identifier:** _[College Name | Roll Number]_
-**GitHub Repository Link:** _[URL]_
-**Target Commit Hash:** _[SHA]_
+**Submission Header:** Problem 1 – High-Precision Bond Pricing Engine  
+**Candidate Name:** Abhinav Chaubey  
+**Institution & Roll Identifier:** VIT Bhopal University | 23BSA10065  
+**GitHub Repository Link:** https://github.com/RealAbhinav001/yubi-challenge-bond-pricing  
+**Target Commit Hash:** the submission commit on `main`, as given to the campus coordinator
 
 ## 1. Problem Definition
 Price fixed-rate bonds deterministically and at scale. From a term sheet, a settlement date and one quote (a yield or a price), return exact price, accrued interest, cash flows and risk under real market conventions. Value the bond against a curve and model price elasticity.
